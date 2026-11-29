@@ -54,7 +54,7 @@ async function exportAllFile() {
     trips[t.id] = s; photos.push(...await photosForTrip(s.order, seen));
   }
   const base = { app: 'ushuaia2027', kind: 'full', v: 1, exportedAt: Date.now(),
-    meta: { active: meta.active, trips: meta.trips, license: meta.license || null, trial: meta.trial || null, ocrUse: meta.ocrUse || null }, trips };
+    meta: { active: meta.active, trips: meta.trips, license: meta.license || null, trial: meta.trial || null, ocrUse: meta.ocrUse || null, garage: garageList() }, trips };
   const ok = await shareOrDownload(jsonBlob(base, photos), `dibordo-backup-completo-${todayISO()}.json`, 'application/json');
   if (ok) { markBackup(); toast(`Backup completo exportado: ${meta.trips.length} viagem(ns) e ${photos.length} foto(s).`); }
 }
@@ -80,6 +80,7 @@ async function restoreAllDo() {
   if (fl && fl.code) {
     try { const L = await verifyCode(fl.code); if (L.exp >= todayISO() && (!meta.license || L.exp > meta.license.exp)) meta.license = { code: fl.code, plan: L.plan, exp: L.exp, id: L.id, name: L.name }; } catch (e) { /* código inválido: ignora */ }
   }
+  if (Array.isArray(inc.meta.garage)) meta.garage = inc.meta.garage;
   if (inc.meta.trial && !meta.trial) meta.trial = inc.meta.trial;
   const fu = inc.meta.ocrUse; if (fu && (!meta.ocrUse || (fu.m === meta.ocrUse.m && fu.n > meta.ocrUse.n))) meta.ocrUse = fu;
   persist();

@@ -57,6 +57,7 @@ function openPlanner() {
     <button class="btn sm amber" data-act="plAdd">＋ Adicionar parada</button>
     <div class="fg" style="margin-top:10px"><label>Data final desejada (opcional)</label><input type="date" id="pl-edate" data-chg="plsum"></div>
     <label class="ck"><input type="checkbox" id="pl-same" checked> Usar o mesmo grupo (e veículos) desta viagem</label>
+    ${planGarageHTML()}
     <p class="small" id="pl-sum" style="color:var(--amber);font-weight:700"></p>
     ${btns(B('plCreate', 'Criar roteiro', 'ok'), B('closeModal', 'Cancelar', 'ghost'))}`);
   plRows();
@@ -77,6 +78,7 @@ function plRows() {
 function plSync() {
   plan.name = $('pl-name').value.trim(); plan.mode = $('pl-mode').value; plan.start = $('pl-start').value.trim();
   plan.startDate = $('pl-sdate').value; plan.endDate = $('pl-edate').value; plan.same = $('pl-same').checked;
+  plan.gv = [...document.querySelectorAll('.pl-gv:checked')].map(x => x.value);
   plan.rows.forEach((r, i) => {
     r.city = $(`pl-city-${i}`).value; r.km = $(`pl-km-${i}`).value; r.stay = $(`pl-stay-${i}`).value; r.tours = $(`pl-tours-${i}`).value;
   });
@@ -104,6 +106,7 @@ function buildTripFromPlan(p) {
     if (MODES[p.mode].vehicle && MODES[state.mode].vehicle) st.vehicles = JSON.parse(JSON.stringify(state.vehicles));
     ['rates', 'theme', 'gloves', 'autonomy'].forEach(k => { st.settings[k] = JSON.parse(JSON.stringify(state.settings[k])); });
   }
+  if (MODES[p.mode].vehicle && p.gv && p.gv.length) st.vehicles = gvToTripVehicles(p.gv); /* veículos escolhidos na garagem */
   const add = (origin, dest, km, date, stage, hl, tours) => {
     const id = 'x' + uid();
     st.extra.push({ id, extra: true, stage, date, origin, dest, km, time: hoursText(km, p.mode), country: '', highlights: hl, gasWarning: false, tours: [], mapUrl: '' });

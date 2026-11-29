@@ -30,12 +30,36 @@ function setupSW() {
   setInterval(() => checkForUpdate(false), 3600e3);
 }
 
+/* ===== Novidades: mostradas uma vez depois que o app atualiza (a cada versão, acrescente uma entrada aqui) ===== */
+const WHATS_NEW = {
+  'v1.5.0': ['🚘 <b>Garagem:</b> cadastre seus veículos com placa, fabricante, modelo e ano (aba Grupo ▸ Minha garagem).',
+    '🧭 Escolha o veículo da viagem ao criar um novo roteiro ou depois, na aba Grupo.',
+    '📋 <b>Histórico do veículo:</b> trocas de óleo, filtros, pneus e freios, com aviso da próxima manutenção, mais consumo e gastos com combustível.',
+    '✏️ O campo <b>Observações</b> do dia agora pode ser editado em "Editar".',
+    '🗂️ O backup completo (plano Organizador) também guarda a garagem.']
+};
+async function showWhatsNew() {
+  let cur = '', last = null;
+  try { const m = /VERSION\s*=\s*'([^']+)'/.exec(await (await fetch('sw.js')).text()); cur = m ? m[1] : ''; } catch (e) { return; }
+  if (!cur) return;
+  try { last = localStorage.getItem('dibordo_ver'); } catch (e) { return; }
+  const novo = !state.setupDone && !last; /* instalação nova: nada a mostrar */
+  if (last === cur) return;
+  const notes = WHATS_NEW[cur];
+  if (!novo && notes && !modalOpen) {
+    openModal(`<h2>✨ Novidades da versão ${esc(cur.replace(/^v/, ''))}</h2><ul style="margin:8px 0 12px 18px">${notes.map(n => `<li style="margin:6px 0">${n}</li>`).join('')}</ul>${btns(B('closeModal', 'Entendi', 'ok'))}`);
+  } else if (!novo && notes && modalOpen) return; /* tenta de novo na próxima abertura */
+  try { localStorage.setItem('dibordo_ver', cur); } catch (e) { /* ok */ }
+}
+
 /* ===== Inicialização (carrega por último, depois de todos os módulos) ===== */
 (async function init() {
   await loadState();
+  syncGarageNames();
   applyTheme();
   renderHeader(); renderView();
   setupSW();
+  setTimeout(showWhatsNew, 1200);
   if (!state.setupDone) openSetup();
   else setTimeout(() => { const id = currentDayId(); const el = id && $('day-' + id); if (el && hasData()) el.scrollIntoView({ block: 'start' }); }, 50);
   window.addEventListener('resize', () => document.documentElement.style.setProperty('--hdr', $('hdr').offsetHeight + 'px'));

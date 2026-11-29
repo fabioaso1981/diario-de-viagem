@@ -347,7 +347,8 @@ function vehicleCardHTML(v) {
   if (o) status = `<div class="small ${o.level === 'ok' ? 'pos' : 'neg'}">🔧 ${o.level === 'overdue' ? `Troca VENCIDA há ${nf(-o.left)} km` : `Próxima troca em ${nf(o.left)} km (no odômetro ${nf(v.oilLastOdo + v.oilEvery)})`}${o.at ? ` — por volta do Dia ${dayNumber(o.at.id)} (${esc(o.at.dest)})` : ''}</div>`;
   else if (isNum(v.oilEvery)) status = `<div class="small muted">Informe também o odômetro da última troca para ativar o alerta.</div>`;
   return `<div class="person ${v.active === false ? 'off' : ''}">
-    <div class="fg full"><label>Nome do veículo</label><input type="text" value="${esc(v.name)}" data-chg="vfield" data-id="${v.id}" data-f="name"></div>
+    ${gvFind(v.gid) ? `<div class="fg full"><label>Veículo da garagem</label><div><b>${esc(v.name)}</b> <span class="small muted">${esc(gvDesc(gvFind(v.gid)))}${gvFind(v.gid).plate ? ' • ' + esc(showPlate(gvFind(v.gid).plate)) : ''}</span> <button class="btn sm ghost" data-act="gvHist" data-id="${v.gid}">📋 Histórico</button></div></div>`
+      : `<div class="fg full"><label>Nome do veículo</label><input type="text" value="${esc(v.name)}" data-chg="vfield" data-id="${v.id}" data-f="name"></div>`}
     ${f('odo0', 'Odômetro atual (km)', v.odo0, cur ? nf(cur) : '12345')}${f('oilEvery', 'Troca de óleo e filtro a cada (km)', v.oilEvery, 'ex.: 10000')}
     ${f('oilLastOdo', 'Última troca no odômetro (km)', v.oilLastOdo, 'ex.: 8000')}
     <div class="fg"><label>&nbsp;</label><button class="btn sm amber" data-act="oilDone" data-id="${v.id}">🔧 Troquei agora</button></div>
@@ -378,7 +379,10 @@ function renderGroup() {
     h += state.vehicles.map(vehicleCardHTML).join('');
     const av = activeVehicles();
     if (av.length > 1) h += `<div class="fg" style="margin-top:8px"><label>Veículo de referência do odômetro diário</label><select data-chg="setting" data-key="refVehicle">${av.map(v => `<option value="${v.id}" ${v.id === refVehicleId() ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>`;
-    h += `<div class="row" style="margin-top:10px"><input type="text" id="new-vehicle" placeholder="Novo veículo (ex.: ${M.vname} do Daniel)"><button class="btn" data-act="addVehicle">Adicionar</button></div></div>`;
+    const free = garageList().filter(g => !state.vehicles.some(v => v.gid === g.id));
+    if (free.length) h += `<div class="row" style="margin-top:10px"><select id="g-add">${free.map(g => `<option value="${g.id}">🚘 ${esc(gvLabel(g))}${g.plate ? ' (' + esc(showPlate(g.plate)) + ')' : ''}</option>`).join('')}</select><button class="btn" data-act="gvAddTrip">Usar nesta viagem</button></div>`;
+    h += `<div class="btnrow"><button class="btn amber" data-act="openGarage">🚘 Minha garagem (${garageList().length})</button></div>
+      <div class="row" style="margin-top:10px"><input type="text" id="new-vehicle" placeholder="Veículo avulso (ex.: ${M.vname} do Daniel)"><button class="btn" data-act="addVehicle">Adicionar</button></div></div>`;
   }
   $('view').innerHTML = h;
 }

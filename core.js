@@ -145,6 +145,7 @@ async function loadState() {
     else { const id = 't' + uid(); meta = { active: id, trips: [{ id, name: 'Minha viagem', mode: 'moto' }] }; }
   }
   if (!meta.trips.some(t => t.id === meta.active)) meta.active = meta.trips[0].id;
+  if (!Array.isArray(meta.garage)) meta.garage = [];
   state = await readTrip(meta.active);
 }
 
@@ -200,7 +201,7 @@ function getDay(id) {
     id, base: b, o, stage: b.stage || '',
     origin: o.origin || b.origin, dest: o.dest || b.dest,
     km: isNum(o.km) ? o.km : (b.km || 0), time: b.time || '-', country: b.country || '',
-    highlights: b.highlights || '', gasWarning: !!b.gasWarning, tours: [...(b.tours || []), ...(o.tours || [])],
+    highlights: typeof o.highlights === 'string' ? o.highlights : (b.highlights || ''), gasWarning: !!b.gasWarning, tours: [...(b.tours || []), ...(o.tours || [])],
     date: o.date || b.date, planDate: b.date, status: o.status || 'pending',
     odoStart, odoStartInherited: inherited, odoEnd: isNum(o.odoEnd) ? o.odoEnd : null, kmManual: isNum(o.kmManual) ? o.kmManual : null,
     hotel: o.hotel || {}, log: o.log || [], isExtra: !!b.extra, changedRoute: !!(o.origin || o.dest)

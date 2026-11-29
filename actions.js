@@ -5,7 +5,10 @@ function oilDone(id) {
   const cur = vehicleOdo(v);
   if (cur == null) return toast('Informe primeiro o odômetro atual do veículo (aba Grupo).');
   if (!confirm(`Registrar a troca de óleo e filtro de "${v.name}" no odômetro ${nf(cur)}?`)) return;
-  v.oilLastOdo = cur; save(); refresh();
+  v.oilLastOdo = cur;
+  const g = v.gid ? gvFind(v.gid) : null;
+  if (g) { (g.maint = g.maint || []).push({ id: uid(), type: MAINT_TYPES[0], date: todayISO(), odo: cur, notes: 'Registrado pelo botão "Troquei agora"' }); if (cur > (g.odo || 0)) g.odo = cur; }
+  save(); refresh();
   openExpense({ category: 'manutencao', desc: 'Troca de óleo e filtro — ' + v.name });
 }
 async function deleteTripPhotos(order) {
@@ -52,7 +55,7 @@ const ACT = {
   addFirstDay: () => { const id = addExtraDay(null, 'Primeiro dia', false); expandedState[id] = true; save(); refresh(); },
   resetDates: () => { if (!confirm('Voltar todas as datas ao plano original?')) return; Object.values(state.days).forEach(o => delete o.date); save(); closeModal(); refresh(); },
   pushThis: d => { shiftFrom(d.id, 1); save(); closeModal(); refresh(); toast('Este dia e os seguintes foram empurrados +1 dia.'); },
-  resetDay: d => { const o = ovr(d.id); ['origin', 'dest', 'km', 'date'].forEach(k => delete o[k]); save(); closeModal(); refresh(); },
+  resetDay: d => { const o = ovr(d.id); ['origin', 'dest', 'km', 'date', 'highlights'].forEach(k => delete o[k]); save(); closeModal(); refresh(); },
   delDay: d => {
     if (!confirm('Excluir este dia extra? Os gastos lançados nele passam para o dia anterior.')) return;
     const vo = visibleOrder(), idx = vo.indexOf(d.id), fallback = vo[idx - 1] || vo[idx + 1] || '';

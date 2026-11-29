@@ -10,6 +10,7 @@ function vehicleOptions(sel, none) {
     .map(v => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
 }
 function ensureVehicles() {
+  syncGarageNames();
   if (!vehiclesOn() || state.vehicles.length) return;
   if (state.mode === 'moto') activePeople().forEach(p => state.vehicles.push({ id: uid(), name: `Moto de ${p.name}`, active: true }));
   else state.vehicles.push({ id: uid(), name: modeOf().vname, active: true });
@@ -177,6 +178,7 @@ function openDayEdit(id) {
     <div class="fgrid"><div class="fg"><label>Data real</label><input type="date" id="e-date" value="${d.date}"></div>
     <div class="fg"><label>Status</label><select id="e-status">${Object.keys(STATUS).map(s => `<option value="${s}" ${d.status === s ? 'selected' : ''}>${STATUS[s]}</option>`).join('')}</select></div></div>
     ${f('e-origin', 'Origem', d.origin)}${f('e-dest', 'Destino (onde dormiu / vai dormir)', d.dest)}
+    <div class="fg"><label>Observações do dia</label><textarea id="e-hl" placeholder="Dicas, avisos, o que não pode esquecer…">${esc(d.highlights)}</textarea></div>
     <div class="fgrid">${f('e-km', 'Km previstos', d.km)}<div></div>${f('e-os', 'Odômetro saída', d.o.odoStart)}${f('e-oe', 'Odômetro chegada', d.odoEnd)}</div>
     <div class="fg"><label>Atrações / passeios extras (uma por linha: nome | custo)</label><textarea id="e-tours" placeholder="Museu do Fim do Mundo | USD 15">${esc(toursToText(d.o.tours))}</textarea></div>
     <div class="sub" style="margin-top:6px">🏨 Hospedagem / reserva (fica salvo offline)</div>
@@ -188,14 +190,16 @@ function openDayEdit(id) {
     ${d.isExtra ? `<button class="btn danger sm" data-act="delDay" data-id="${id}">Excluir dia extra</button>` : ''}</div>`);
 }
 function saveDay(id) {
-  const b = baseOf(id), o = ovr(id), v = i => $(i).value.trim();
-  const date = v('e-date');
+  const b = baseOf(id), v = i => $(i).value.trim();
+  /* valida ANTES de mexer no estado: se der erro, nada fica pela metade */
+  const os = num(v('e-os')), oe = num(v('e-oe'));
+  if (!isNaN(os) && !isNaN(oe) && oe < os) return toast('A chegada não pode ser menor que a saída.');
+  const o = ovr(id), date = v('e-date');
   if (date && date !== b.date) o.date = date; else delete o.date;
   if (v('e-origin') && v('e-origin') !== b.origin) o.origin = v('e-origin'); else delete o.origin;
   if (v('e-dest') && v('e-dest') !== b.dest) o.dest = v('e-dest'); else delete o.dest;
+  const hl = $('e-hl').value.trim(); if (hl !== (b.highlights || '')) o.highlights = hl; else delete o.highlights;
   const km = num(v('e-km')); if (!isNaN(km) && km !== (b.km || 0)) o.km = km; else delete o.km;
-  const os = num(v('e-os')), oe = num(v('e-oe'));
-  if (!isNaN(os) && !isNaN(oe) && oe < os) return toast('A chegada não pode ser menor que a saída.');
   if (isNaN(os)) delete o.odoStart; else o.odoStart = Math.round(os);
   if (isNaN(oe)) delete o.odoEnd; else o.odoEnd = Math.round(oe);
   const st = $('e-status').value; if (st !== 'pending') o.status = st; else delete o.status;
