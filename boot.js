@@ -32,6 +32,9 @@ function setupSW() {
 
 /* ===== Novidades: mostradas uma vez depois que o app atualiza (a cada versão, acrescente uma entrada aqui) ===== */
 const WHATS_NEW = {
+  'v1.6.0': ['🚘 <b>Nova aba Garagem:</b> seus veículos, a manutenção, o histórico e os veículos da viagem agora ficam juntos, na barra inferior.',
+    '📲 <b>Resumo para o WhatsApp</b> no fim da aba Gastos: total, categorias, quem pagou e quem deve a quem, para mandar no grupo.',
+    '📑 <b>Clonar roteiro:</b> em "Novo roteiro", reaproveite uma viagem já feita. Basta escolher a data de início.'],
   'v1.5.0': ['🚘 <b>Garagem:</b> cadastre seus veículos com placa, fabricante, modelo e ano (aba Grupo ▸ Minha garagem).',
     '🧭 Escolha o veículo da viagem ao criar um novo roteiro ou depois, na aba Grupo.',
     '📋 <b>Histórico do veículo:</b> trocas de óleo, filtros, pneus e freios, com aviso da próxima manutenção, mais consumo e gastos com combustível.',

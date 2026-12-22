@@ -3,7 +3,7 @@
 function oilDone(id) {
   const v = state.vehicles.find(x => x.id === id); if (!v) return;
   const cur = vehicleOdo(v);
-  if (cur == null) return toast('Informe primeiro o odômetro atual do veículo (aba Grupo).');
+  if (cur == null) return toast('Informe primeiro o odômetro atual do veículo (aba Garagem).');
   if (!confirm(`Registrar a troca de óleo e filtro de "${v.name}" no odômetro ${nf(cur)}?`)) return;
   v.oilLastOdo = cur;
   const g = v.gid ? gvFind(v.gid) : null;
@@ -75,9 +75,18 @@ const ACT = {
   routes: () => openRoutes(), routePrev: d => openRoutePreview(d.id), routeUse: d => openRouteUse(d.id), routeGo: d => routeCreate(d.id),
   plAdd: () => plAddRow(), plDel: d => plDelRow(+d.i), plCreate: () => plCreate(),
   oilDone: d => oilDone(d.id),
-  addVehicle: () => { const i = $('new-vehicle'), n = i.value.trim(); if (!n) return toast('Digite o nome do veículo.'); state.vehicles.push({ id: uid(), name: n, active: true }); save(); renderGroup(); },
-  toggleVehicle: d => { const v = state.vehicles.find(x => x.id === d.id); v.active = v.active === false; save(); renderGroup(); renderHeader(); },
-  delVehicle: d => { if (!confirm('Remover este veículo?')) return; state.vehicles = state.vehicles.filter(v => v.id !== d.id); save(); renderGroup(); },
+  addVehicle: () => { const i = $('new-vehicle'), n = i.value.trim(); if (!n) return toast('Digite o nome do veículo.'); state.vehicles.push({ id: uid(), name: n, active: true }); save(); renderView(); },
+  toggleVehicle: d => { const v = state.vehicles.find(x => x.id === d.id); v.active = v.active === false; save(); renderView(); renderHeader(); },
+  delVehicle: d => { if (!confirm('Remover este veículo?')) return; state.vehicles = state.vehicles.filter(v => v.id !== d.id); save(); renderView(); },
+  finWhats: () => {
+    if (!state.expenses.length) return toast('Ainda não há gastos lançados.');
+    const t = financeShareText();
+    if (!navigator.onLine) return copyText(t, 'Sem internet: resumo copiado. Cole no WhatsApp.');
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  },
+  finCopy: () => { if (!state.expenses.length) return toast('Ainda não há gastos lançados.'); copyText(financeShareText(), 'Resumo de gastos copiado — cole no WhatsApp.'); },
+  cloneOpen: () => { closeModal(); openClone(); },
+  clCreate: () => clCreate(),
   ocrReceipt: () => startOcr({ kind: 'receipt', box: 'x-ocr' }),
   ocrOdoX: () => startOcr({ kind: 'odo', box: 'x-ocr', targets: [['x-odo', 'Odômetro']] }),
   ocrOdoD: () => startOcr({ kind: 'odo', box: 'o-ocr', targets: [['o-end', 'Chegada'], ['o-start', 'Saída']] }),
@@ -157,8 +166,10 @@ document.addEventListener('change', ev => {
       const v = state.vehicles.find(x => x.id === el.dataset.id), f = el.dataset.f; if (!v) break;
       if (f === 'name') { if (el.value.trim()) v.name = el.value.trim(); }
       else { const n = num(el.value); if (isNaN(n) || n < 0) delete v[f]; else v[f] = Math.round(n); if (f === 'odo0') v.odo0Ref = currentOdo() || 0; }
-      save(); renderGroup(); renderHeader(); break;
+      save(); renderView(); renderHeader(); break;
     }
+    case 'clSrc': clSourceChanged(); break;
+    case 'clSum': clSummary(); break;
     case 'setting': saveSetting(el); break;
   }
 });
@@ -170,7 +181,7 @@ function saveSetting(el) {
   else if (k === 'budget') { const n = num(v); S.budget = n > 0 ? n : 0; }
   else if (k === 'tripName') S.tripName = v || 'Diário de Bordo';
   else S[k] = v;
-  save(); applyTheme(); renderHeader(); if (curView === 'group') renderGroup();
+  save(); applyTheme(); renderHeader(); if (curView === 'group' || curView === 'garage') renderView();
   toast('Configuração salva.');
 }
 $('photoInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; handlePhoto(f); });

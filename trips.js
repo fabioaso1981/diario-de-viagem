@@ -10,7 +10,7 @@ function openTrips() {
     const m = MODES[t.mode];
     return `<div class="cat"><div><b>${esc(t.name)}</b>${t.id === state.id ? ' <span class="tag">ABERTA</span>' : ''}<div class="small muted">${m ? m.icon + ' ' + esc(m.label) : ''}</div></div>
       <div class="row">${t.id !== state.id ? `<button class="btn sm" data-act="openTrip" data-id="${t.id}">Abrir</button>` : ''}${meta.trips.length > 1 ? `<button class="btn sm danger" data-act="delTrip" data-id="${t.id}">✕</button>` : ''}</div></div>`;
-  }).join('') + btns(B('planner', '🧭 Novo roteiro', 'amber'), B('routes', '📚 Roteiros prontos', ''), B('closeModal', 'Fechar', 'ghost')));
+  }).join('') + btns(B('planner', '🧭 Novo roteiro', 'amber'), B('cloneOpen', '📑 Clonar roteiro', ''), B('routes', '📚 Roteiros prontos', ''), B('closeModal', 'Fechar', 'ghost')));
 }
 async function openTripById(id) {
   persist();
@@ -47,7 +47,8 @@ const planRow = () => ({ city: '', km: '', stay: 0, tours: '' });
 function openPlanner() {
   plan = { name: '', mode: state.mode, start: '', startDate: todayISO(), endDate: '', same: true, rows: [planRow()] };
   openModal(`<h2>🧭 Novo roteiro</h2>
-    <p class="small muted" style="margin-bottom:8px">Informe o início, as paradas e o destino final. O app monta os dias (viagem + permanência com as atrações de cada lugar) e a rota no Google Maps.</p>
+    <button class="btn block amber" data-act="cloneOpen" style="margin-bottom:8px">📑 Clonar um roteiro já existente</button>
+    <p class="small muted" style="margin-bottom:8px">Ou monte um do zero: informe o início, as paradas e o destino final. O app monta os dias (viagem + permanência com as atrações de cada lugar) e a rota no Google Maps.</p>
     <div class="fg"><label>Nome da viagem</label><input type="text" id="pl-name" placeholder="Ex.: Patagônia 2028"></div>
     <div class="fg"><label>Como será a viagem?</label><select id="pl-mode">${Object.keys(MODES).map(k => `<option value="${k}" ${plan.mode === k ? 'selected' : ''}>${MODES[k].icon} ${MODES[k].label}</option>`).join('')}</select></div>
     <div class="fgrid"><div class="fg"><label>📍 Local de início</label><input type="text" id="pl-start" placeholder="Goiânia-GO" data-inp="plsum"></div>
@@ -156,6 +157,86 @@ async function plCreate() {
   const st = buildTripFromPlan(plan);
   await activateTrip(st);
   toast(`Roteiro criado: ${st.order.length} dias. Use "🗺️ Rota completa" para ver no Google Maps.`);
+}
+
+/* ===== Clonar um roteiro existente (só informa a data de início) ===== */
+const cloneCache = {};
+async function cloneSource(id) {
+  if (id === state.id) return state; /* a viagem aberta tem sempre a versão mais recente */
+  if (!cloneCache[id]) cloneCache[id] = await readTrip(id);
+  return cloneCache[id];
+}
+/* getDay() lê a variável global "state": troca temporariamente para a viagem de origem */
+function cloneDays(src) {
+  const keep = state;
+  state = src;
+  try {
+    return orderedDays().map(d => ({
+      stage: d.stage, origin: d.origin, dest: d.dest, km: d.km, time: d.time, country: d.country, highlights: d.highlights, gasWarning: d.gasWarning,
+      tours: JSON.parse(JSON.stringify(d.tours)), mapUrl: !d.changedRoute && d.base.mapUrl ? d.base.mapUrl : '', date: d.date
+    }));
+  } finally { state = keep; }
+}
+function clOffsets(days) {
+  let prev = 0;
+  return days.map((d, i) => {
+    const o = i === 0 ? 0 : (d.date && days[0].date ? diffDays(d.date, days[0].date) : prev + 1);
+    prev = isNaN(o) ? prev + 1 : Math.max(o, prev);
+    return prev;
+  });
+}
+function openClone() {
+  Object.keys(cloneCache).forEach(k => delete cloneCache[k]);
+  openModal(`<h2>📑 Clonar um roteiro</h2>
+    <p class="small muted" style="margin-bottom:8px">Reaproveite uma viagem já feita ou planejada: o app copia os dias, trechos, km e atrações, ajusta as datas a partir do início que você escolher e deixa tudo <b>pendente</b>. Gastos, fotos, anotações, odômetros e hospedagens não são copiados.</p>
+    <div class="fg"><label>Roteiro a ser copiado</label><select id="cl-src" data-chg="clSrc">${meta.trips.map(t => `<option value="${t.id}" ${t.id === state.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="fg"><label>Nome da nova viagem</label><input type="text" id="cl-name" value="${esc(state.settings.tripName)} (cópia)"></div>
+    <div class="fg"><label>Data de início</label><input type="date" id="cl-date" value="${todayISO()}" data-chg="clSum"></div>
+    <label class="ck"><input type="checkbox" id="cl-same" checked> Manter o mesmo grupo, veículos e contatos</label>
+    <p class="small" id="cl-sum" style="color:var(--amber);font-weight:700"></p>
+    ${btns(B('clCreate', 'Criar viagem clonada', 'ok'), B('planner', '🧭 Novo roteiro do zero', 'ghost'), B('closeModal', 'Cancelar', 'ghost'))}`);
+  clSummary();
+}
+async function clSourceChanged() {
+  const t = meta.trips.find(x => x.id === $('cl-src').value);
+  if (t) $('cl-name').value = `${t.name} (cópia)`;
+  clSummary();
+}
+async function clSummary() {
+  const el = $('cl-sum'); if (!el) return;
+  const id = $('cl-src').value, start = $('cl-date').value;
+  const src = await cloneSource(id);
+  if (!$('cl-sum') || $('cl-src').value !== id) return; /* a janela mudou enquanto lia */
+  const days = cloneDays(src);
+  if (!days.length) { el.textContent = 'Este roteiro ainda não tem dias para copiar.'; return; }
+  const off = clOffsets(days);
+  el.textContent = start ? `${days.length} dias • de ${fmtShort(start)} a ${fmtShort(addDaysISO(start, off[off.length - 1]))}` : `${days.length} dias`;
+}
+async function clCreate() {
+  const id = $('cl-src').value, start = $('cl-date').value, same = $('cl-same').checked;
+  if (!start) return toast('Informe a data de início.');
+  if (!canCreateTrip()) return openPaywall('trips');
+  const src = await cloneSource(id), days = cloneDays(src);
+  if (!days.length) return toast('Este roteiro ainda não tem dias para copiar.');
+  const st = defaultState(null, src.mode, $('cl-name').value.trim() || `${src.settings.tripName} (cópia)`);
+  st.setupDone = true;
+  const off = clOffsets(days);
+  days.forEach((d, i) => {
+    const xid = 'x' + uid();
+    st.extra.push({ id: xid, extra: true, stage: d.stage, date: addDaysISO(start, off[i]), origin: d.origin, dest: d.dest, km: d.km, time: d.time, country: d.country,
+      highlights: d.highlights, gasWarning: d.gasWarning, tours: [], mapUrl: d.mapUrl });
+    st.order.push(xid);
+    if (d.tours.length) st.days[xid] = { tours: d.tours };
+  });
+  st.customItems = JSON.parse(JSON.stringify(src.customItems || {}));
+  ['rates', 'theme', 'gloves', 'autonomy', 'budget'].forEach(k => { st.settings[k] = JSON.parse(JSON.stringify(src.settings[k])); });
+  if (same) {
+    st.people = JSON.parse(JSON.stringify(src.people)); st.contacts = JSON.parse(JSON.stringify(src.contacts));
+    st.vehicles = src.vehicles.map(v => ({ id: uid(), name: v.name, active: v.active !== false, ...(v.gid ? { gid: v.gid } : {}), ...(isNum(v.oilEvery) ? { oilEvery: v.oilEvery } : {}) }));
+    st.vehicles.forEach(v => { const g = v.gid ? gvFind(v.gid) : null; if (g && isNum(g.odo) && g.odo > 0) { v.odo0 = g.odo; v.odo0Ref = 0; } });
+  }
+  await activateTrip(st);
+  toast(`Viagem clonada: ${st.order.length} dias a partir de ${fmtShort(start)}.`);
 }
 
 /* ===== Replanejar o roteiro (novo caminho até o destino final) ===== */

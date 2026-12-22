@@ -101,6 +101,24 @@ function summaryText() {
   [...state.expenses].sort((a, b) => a.ts - b.ts).forEach(e => { t += `- ${fmtDT(e.ts)} ${CATS[e.category]?.label || e.category}: ${fmtCur(e.amount, e.currency)}${e.currency !== 'BRL' ? ' (' + BRL(e.brl) + ')' : ''}${e.desc ? ' — ' + e.desc : ''}\n`; });
   return t;
 }
+/* Resumo curto dos gastos para mandar no grupo do WhatsApp (*negrito* e _itálico_ do próprio WhatsApp) */
+function financeShareText() {
+  const exps = state.expenses, total = sumBRL(exps), S = state.settings, n = activePeople().length || 1;
+  const cat = {};
+  exps.forEach(e => { if (CATS[e.category]) cat[e.category] = (cat[e.category] || 0) + (e.brl || 0); });
+  const bal = balances(), sets = settlements(bal);
+  let t = `*${S.tripName}* — gastos até ${fmtDT(Date.now())}\n\n`;
+  t += `💰 *Total: ${BRL(total)}* (${exps.length} lançamento${exps.length === 1 ? '' : 's'})\n`;
+  if (n > 1) t += `👥 ${BRL(total / n)} por pessoa (${n})\n`;
+  if (S.budget > 0) t += `🎯 Orçamento ${BRL(S.budget)}: ${total > S.budget ? 'estourado em ' + BRL(total - S.budget) : 'restam ' + BRL(S.budget - total)}\n`;
+  const cats = Object.keys(cat).filter(k => cat[k] > 0).sort((a, b) => cat[b] - cat[a]);
+  if (cats.length) { t += `\n*Gastos por categoria*\n`; cats.forEach(k => { t += `${CATS[k].icon} ${CATS[k].label}: ${BRL(cat[k])} (${nf(cat[k] / total * 100, 0)}%)\n`; }); }
+  const shown = state.people.filter(p => bal[p.id] && (p.active !== false || bal[p.id].paid > 0 || bal[p.id].share > 0));
+  if (shown.length > 1 && total > 0) { t += `\n*Quem pagou*\n`; shown.forEach(p => { t += `• ${p.name}: pagou ${BRL(bal[p.id].paid)}, consumiu ${BRL(bal[p.id].share)}\n`; }); }
+  if (sets.length) { t += `\n*Para zerar as contas*\n`; sets.forEach(s => { t += `➡️ ${pName(s.from)} paga ${BRL(s.v)} a ${pName(s.to)}\n`; }); }
+  else if (shown.length > 1 && total > 0) t += `\n✅ Contas em dia: ninguém deve nada.\n`;
+  return t + `\n_Enviado pelo DiBordo_`;
+}
 async function copyText(t, okMsg) {
   try { await navigator.clipboard.writeText(t); toast(okMsg || 'Copiado!'); }
   catch (e) { openModal(`<h2>Copie o texto</h2><textarea style="min-height:260px" readonly>${esc(t)}</textarea>${btns(B('closeModal', 'Fechar', 'ghost'))}`); }

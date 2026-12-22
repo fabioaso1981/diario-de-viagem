@@ -34,25 +34,44 @@ function gvAddToTrip(gid) {
   if (state.vehicles.some(v => v.gid === gid)) return toast('Este veículo já está na viagem.');
   const [v] = gvToTripVehicles([gid]);
   if (isNum(g.odo) && g.odo > 0) v.odo0Ref = currentOdo() || 0;
-  state.vehicles.push(v); save(); renderGroup(); renderHeader(); toast(`${v.name} adicionado à viagem.`);
+  state.vehicles.push(v); save(); renderView(); renderHeader(); toast(`${v.name} adicionado à viagem.`);
 }
 function planGarageHTML() {
   const list = garageList();
-  if (!list.length) return `<p class="small muted">🚘 Dica: cadastre seus veículos na <b>Garagem</b> (aba Grupo) para escolhê-los aqui.</p>`;
+  if (!list.length) return `<p class="small muted">🚘 Dica: cadastre seus veículos na <b>Garagem</b> (nova aba) para escolhê-los aqui.</p>`;
   return `<div class="sub">🚘 Veículo(s) desta viagem</div>` + list.map(g => `<label class="ck"><input type="checkbox" class="pl-gv" value="${g.id}"> ${esc(gvLabel(g))}${g.plate ? ` <span class="muted small">(${esc(showPlate(g.plate))})</span>` : ''}</label>`).join('');
 }
 
-/* ===== Lista da garagem ===== */
-function openGarage() {
+/* ===== Aba Garagem ===== */
+function openGarage() { /* volta para a aba Garagem (usado pelos botões "Voltar" das janelas) */
+  syncGarageNames(); closeModal();
+  if (curView !== 'garage') setView('garage'); else renderView();
+}
+function renderGarage() {
   syncGarageNames();
-  const list = garageList();
-  let h = `<h2>🚘 Minha garagem</h2><p class="small muted" style="margin-bottom:8px">Cadastre seus veículos uma vez e use em qualquer viagem. O histórico de manutenção e de abastecimentos fica guardado por veículo.</p>`;
-  if (!list.length) h += `<p class="muted">Nenhum veículo na garagem ainda.</p>`;
-  h += list.map(g => `<div class="person"><div class="full"><b>${esc(gvLabel(g))}</b>${g.plate ? ` <span class="small" style="border:1px solid var(--line);border-radius:4px;padding:0 5px">${esc(showPlate(g.plate))}</span>` : ''}
+  const list = garageList(), M = modeOf();
+  let h = `<div class="stage">🚘 Minha garagem</div><div class="card">
+    <p class="small muted" style="margin-bottom:6px">Cadastre seus veículos uma vez e use em qualquer viagem. O histórico de manutenção e de abastecimentos fica guardado por veículo.</p>`;
+  if (!list.length) h += `<p class="muted small">Nenhum veículo na garagem ainda.</p>`;
+  h += list.map(g => `<div class="person"><div class="full"><b>${esc(gvLabel(g))}</b>${g.plate ? ` <span class="small" style="border:1px solid var(--line);border-radius:4px;padding:0 5px">${esc(showPlate(g.plate))}</span>` : ''}${state.vehicles.some(v => v.gid === g.id) ? ' <span class="tag">NESTA VIAGEM</span>' : ''}
       <div class="small muted">${esc(gvDesc(g)) || 'sem dados do modelo'}${isNum(g.odo) && g.odo > 0 ? ` • ${nf(g.odo)} km` : ''}</div></div>
-      <div class="full row"><button class="btn sm grow" data-act="gvHist" data-id="${g.id}">📋 Histórico</button><button class="btn sm ghost" data-act="gvEdit" data-id="${g.id}">✏️ Dados</button></div></div>`).join('');
-  h += btns(B('gvNew', '＋ Novo veículo', 'amber'), B('closeModal', 'Fechar', 'ghost'));
-  openModal(h);
+      <div class="full row"><button class="btn sm grow" data-act="gvHist" data-id="${g.id}">📋 Histórico</button><button class="btn sm amber" data-act="mtNew" data-g="${g.id}">🔧 Manutenção</button><button class="btn sm ghost" data-act="gvEdit" data-id="${g.id}">✏️ Dados</button></div></div>`).join('');
+  h += `<div class="btnrow"><button class="btn amber" data-act="gvNew">＋ Novo veículo</button></div></div>`;
+
+  if (vehiclesOn()) {
+    h += `<div class="stage">${M.icon} Veículos desta viagem</div><div class="card">
+      <p class="small muted" style="margin-bottom:6px">Informe de quantos em quantos km o veículo precisa trocar óleo e filtro e em que odômetro foi a última troca. O app avisa quando estiver chegando a hora de procurar uma oficina.</p>`;
+    if (!state.vehicles.length) h += `<p class="muted small">Nenhum veículo cadastrado.</p>`;
+    h += state.vehicles.map(vehicleCardHTML).join('');
+    const av = activeVehicles();
+    if (av.length > 1) h += `<div class="fg" style="margin-top:8px"><label>Veículo de referência do odômetro diário</label><select data-chg="setting" data-key="refVehicle">${av.map(v => `<option value="${v.id}" ${v.id === refVehicleId() ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>`;
+    const free = list.filter(g => !state.vehicles.some(v => v.gid === g.id));
+    if (free.length) h += `<div class="row" style="margin-top:10px"><select id="g-add">${free.map(g => `<option value="${g.id}">🚘 ${esc(gvLabel(g))}${g.plate ? ' (' + esc(showPlate(g.plate)) + ')' : ''}</option>`).join('')}</select><button class="btn" data-act="gvAddTrip">Usar nesta viagem</button></div>`;
+    h += `<div class="row" style="margin-top:10px"><input type="text" id="new-vehicle" placeholder="Veículo avulso (ex.: ${M.vname} do Daniel)"><button class="btn" data-act="addVehicle">Adicionar</button></div></div>`;
+  } else {
+    h += `<p class="small muted" style="margin-top:10px">O modo desta viagem (${M.icon} ${esc(M.label)}) não usa veículo. Sua garagem continua disponível para as outras viagens.</p>`;
+  }
+  $('view').innerHTML = h;
 }
 
 /* ===== Cadastro / edição do veículo (campos individuais) ===== */
@@ -168,7 +187,7 @@ async function openHistory(gid) {
   h += `<div class="sub" style="margin-top:10px">⛽ Abastecimentos (todas as viagens)</div>`;
   h += fuels.length ? fuels.slice(0, 30).map(e => `<div class="cat"><div><b>${e.liters ? nf(e.liters, 2) + ' L' : 'Abastecimento'}</b> <span class="small muted">${BRL(e.brl)}</span>
       <div class="small muted">${e.ts ? esc(fmtDate(isoOf(new Date(e.ts)))) : ''}${e.odo ? ` • ${nf(e.odo)} km` : ''} • ${esc(e.trip)}</div></div></div>`).join('') + (fuels.length > 30 ? `<p class="small muted">… e mais ${fuels.length - 30} abastecimentos.</p>` : '')
-    : `<p class="small muted">Os abastecimentos lançados em viagens com este veículo aparecem aqui automaticamente. Para isso, adicione o veículo à viagem pela aba Grupo.</p>`;
+    : `<p class="small muted">Os abastecimentos lançados em viagens com este veículo aparecem aqui automaticamente. Para isso, adicione o veículo à viagem pela aba Garagem.</p>`;
   h += btns(B('gvEdit', '✏️ Dados do veículo', 'ghost', `data-id="${g.id}"`), B('openGarage', 'Garagem', 'ghost'), B('closeModal', 'Fechar', 'ghost'));
   openModal(h);
 }

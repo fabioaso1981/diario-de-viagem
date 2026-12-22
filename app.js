@@ -309,6 +309,8 @@ function renderFinance() {
   h += `<div class="stage">Histórico</div><div class="chips"><button class="chip ${finFilter === 'all' ? 'on' : ''}" data-act="finFilter" data-f="all">Todas</button>` +
     Object.keys(CATS).map(k => `<button class="chip ${finFilter === k ? 'on' : ''}" data-act="finFilter" data-f="${k}">${CATS[k].icon}</button>`).join('') + `</div>`;
   h += list.length ? list.map(expItemHTML).join('') : `<p class="muted small">Nenhum lançamento. Toque no <b>+</b> para registrar.</p>`;
+  h += `<div class="stage">Compartilhar com o grupo</div><div class="card"><p class="small muted">Manda para o grupo da viagem o total gasto, por categoria, quem pagou e quem deve a quem.</p>
+    <div class="btnrow"><button class="btn ok" data-act="finWhats">📲 Resumo para o WhatsApp</button><button class="btn ghost" data-act="finCopy">📋 Copiar</button></div></div>`;
   $('view').innerHTML = h;
 }
 
@@ -372,18 +374,8 @@ function renderGroup() {
         ${used ? '' : `<button class="btn sm danger" data-act="delPerson" data-id="${p.id}">Remover</button>`}</div></div>`;
   });
   h += `<div class="row" style="margin-top:10px"><input type="text" id="new-person" placeholder="Nome de quem entrou no grupo"><button class="btn" data-act="addPerson">Adicionar</button></div></div>`;
-  if (vehiclesOn()) {
-    h += `<div class="stage">${M.icon} Veículos & manutenção</div><div class="card">
-      <p class="small muted" style="margin-bottom:6px">Informe de quantos em quantos km o veículo precisa trocar óleo e filtro e em que odômetro foi a última troca. O app avisa quando estiver chegando a hora de procurar uma oficina.</p>`;
-    if (!state.vehicles.length) h += `<p class="muted small">Nenhum veículo cadastrado.</p>`;
-    h += state.vehicles.map(vehicleCardHTML).join('');
-    const av = activeVehicles();
-    if (av.length > 1) h += `<div class="fg" style="margin-top:8px"><label>Veículo de referência do odômetro diário</label><select data-chg="setting" data-key="refVehicle">${av.map(v => `<option value="${v.id}" ${v.id === refVehicleId() ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>`;
-    const free = garageList().filter(g => !state.vehicles.some(v => v.gid === g.id));
-    if (free.length) h += `<div class="row" style="margin-top:10px"><select id="g-add">${free.map(g => `<option value="${g.id}">🚘 ${esc(gvLabel(g))}${g.plate ? ' (' + esc(showPlate(g.plate)) + ')' : ''}</option>`).join('')}</select><button class="btn" data-act="gvAddTrip">Usar nesta viagem</button></div>`;
-    h += `<div class="btnrow"><button class="btn amber" data-act="openGarage">🚘 Minha garagem (${garageList().length})</button></div>
-      <div class="row" style="margin-top:10px"><input type="text" id="new-vehicle" placeholder="Veículo avulso (ex.: ${M.vname} do Daniel)"><button class="btn" data-act="addVehicle">Adicionar</button></div></div>`;
-  }
+  if (vehiclesOn()) h += `<div class="stage">${M.icon} Veículos & manutenção</div><div class="card"><p class="small muted">Os veículos da viagem, a garagem, a manutenção e o histórico agora ficam na aba <b>🚘 Garagem</b>.</p>
+    <div class="btnrow"><button class="btn amber" data-act="nav" data-view="garage">🚘 Abrir a Garagem</button></div></div>`;
   $('view').innerHTML = h;
 }
 
@@ -398,7 +390,8 @@ function renderMore() {
   const S = state.settings, last = S.lastBackup;
   let h = `<div class="stage">Viagens</div><div class="card">
     <p class="small muted">Você está em: <b>${esc(S.tripName)}</b> (${modeOf().icon} ${esc(modeOf().label)}).</p>
-    <div class="btnrow"><button class="btn" data-act="trips">🧳 Trocar de viagem</button><button class="btn amber" data-act="planner">🧭 Novo roteiro</button></div></div>`;
+    <div class="btnrow"><button class="btn" data-act="trips">🧳 Trocar de viagem</button><button class="btn amber" data-act="planner">🧭 Novo roteiro</button></div>
+    <div class="btnrow"><button class="btn ghost" data-act="cloneOpen">📑 Clonar um roteiro existente</button></div></div>`;
   h += planCardHTML();
   h += `<div class="stage">Backup & dados</div><div class="card">
     <p class="small muted">Último backup: <b>${last ? fmtDT(last) : 'nunca'}</b>. O arquivo guarda esta viagem (roteiro, gastos, grupo, veículos, listas e as fotos anexadas).</p>
@@ -467,7 +460,7 @@ async function updateSwState() {
 
 /* ===== Navegação ===== */
 function renderView() {
-  const fn = { route: renderRoute, finance: renderFinance, lists: renderLists, group: renderGroup, more: renderMore }[curView];
+  const fn = { route: renderRoute, finance: renderFinance, lists: renderLists, group: renderGroup, garage: renderGarage, more: renderMore }[curView];
   fn();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === curView));
 }

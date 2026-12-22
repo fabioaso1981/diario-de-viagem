@@ -178,7 +178,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--amber); out
 .sos { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .84rem; background: var(--soft); padding: 8px; border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
 
 /* Nav / FAB / toast */
-.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(5, 1fr);
+.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--card); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
 .nav button { background: transparent; border: 0; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 1px; min-height: var(--nav); font-size: .66rem; font-weight: 700; }
